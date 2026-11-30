@@ -1,5 +1,6 @@
-import streamlit as st
+from collections.abc import Iterator
 
+import streamlit as st
 from anthropic import Anthropic
 from openai import OpenAI
 
@@ -10,23 +11,27 @@ settings = get_settings()
 system_prompt = build_system_prompt()
 
 
-def ask_llm(messages: list[dict]) -> str:
+def stream_llm(messages: list[dict]) -> Iterator[str]:
     if settings.LLM_PROVIDER == "anthropic":
         client = Anthropic(api_key=settings.ANTHROPIC_API_KEY)
-        response = client.messages.create(
+        with client.messages.stream(
             model=settings.LLM_MODEL,
             max_tokens=DEFAULT_MAX_TOKENS,
             system=system_prompt,
             messages=messages,
-        )
-        return response.content[0].text
+        ) as stream:
+            yield from stream.text_stream
+        return
     client = OpenAI(api_key=settings.OPENAI_API_KEY)
     response = client.chat.completions.create(
         model=settings.LLM_MODEL,
         max_tokens=DEFAULT_MAX_TOKENS,
         messages=[{"role": "system", "content": system_prompt}, *messages],
+        stream=True,
     )
-    return response.choices[0].message.content
+    for chunk in response:
+        if chunk.choices and (text := chunk.choices[0].delta.content):
+            yield text
 
 
 st.title("Estimator")
@@ -43,8 +48,6 @@ if prompt := st.chat_input("Pega una transcripción"):
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    with st.spinner("Estimando…"):
-        reply = ask_llm(st.session_state.messages)
-    st.session_state.messages.append({"role": "assistant", "content": reply})
     with st.chat_message("assistant"):
-        st.markdown(reply)
+        reply = st.write_stream(stream_llm(st.session_state.messages))
+    st.session_state.messages.append({"role": "assistant", "content": reply})
