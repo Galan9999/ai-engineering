@@ -1,5 +1,6 @@
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 import streamlit as st
 from anthropic import Anthropic
@@ -9,11 +10,45 @@ from app.config import get_settings
 from app.context.examples import format_examples_for_prompt, select_examples
 from app.services.llm_service import DEFAULT_MAX_TOKENS, build_system_prompt
 
+try:
+    from agent_tracker.client import Tracker
+except ImportError:
+    Tracker = None
+
 NUM_EXAMPLES = 3
 
 settings = get_settings()
 system_prompt = build_system_prompt(num_examples=NUM_EXAMPLES)
 cag_context = format_examples_for_prompt(select_examples(NUM_EXAMPLES))
+
+
+@st.cache_resource
+def get_tracker():
+    return Tracker(system="estimator-streamlit") if Tracker else None
+
+
+@contextmanager
+def traced_call(prompt: str, metrics: dict) -> Iterator[dict]:
+    result: dict = {}
+    tracker = get_tracker()
+    if tracker is None:
+        yield result
+        return
+    with (
+        tracker.run("estimate", input=prompt) as run,
+        tracker.span(
+            "llm call",
+            kind="llm",
+            provider=settings.LLM_PROVIDER,
+            model=settings.LLM_MODEL,
+            input=prompt,
+        ) as call,
+    ):
+        yield result
+        call.model = metrics.get("model", settings.LLM_MODEL)
+        call.usage(tokens_in=metrics.get("tokens_in"), tokens_out=metrics.get("tokens_out"))
+        call.set(first_token_s=metrics.get("first_token_s"), latency_s=metrics.get("latency_s"))
+        call.output = run.output = result.get("reply")
 
 
 def stream_anthropic(messages: list[dict], metrics: dict) -> Iterator[str]:
@@ -75,8 +110,9 @@ if prompt := st.chat_input("Pega una transcripción"):
         st.markdown(prompt)
 
     metrics: dict = {}
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant"), traced_call(prompt, metrics) as trace:
         reply = st.write_stream(stream_llm(st.session_state.messages, metrics))
+        trace["reply"] = reply
     st.session_state.messages.append({"role": "assistant", "content": reply})
     st.session_state.last_metrics = metrics
 
