@@ -4,8 +4,8 @@
 
 Poner una interfaz de chat delante del estimador de la Sesión 2: el usuario pega la transcripción de una reunión
 y recibe la estimación de tareas, horas y coste. La rama sale de `session_2_live` y reutiliza su configuración y su
-system prompt. Por niveles: chat básico (nivel 1), respuesta en streaming (nivel 2) y mejoras opcionales (nivel 3,
-no incluido).
+system prompt. Por niveles: chat básico (nivel 1), respuesta en streaming (nivel 2) y una barra lateral con el system
+prompt, el contexto CAG y las métricas de la última llamada (nivel 3, opcional).
 
 ## Qué se practica
 
@@ -17,12 +17,23 @@ no incluido).
 - Generadores (`yield`, `yield from`) y `st.write_stream`, que pinta los trozos según llegan y devuelve el texto
   completo para guardarlo en el historial.
 - Cambiar de proveedor solo con `LLM_PROVIDER` y `LLM_MODEL` en el `.env`.
+- Métricas de cada llamada en streaming: tokens con `get_final_message().usage` en Anthropic y con
+  `stream_options={"include_usage": True}` en OpenAI (llegan en un último chunk sin `choices`), tiempo hasta el
+  primer token y latencia total.
+- `st.sidebar` escrita al final del script, para que lea las métricas de la llamada que acaba de terminar.
 
 ## Ficheros
 
 - `estimator/pyproject.toml`: añade `streamlit`.
-- `estimator/streamlit_app.py`: la app de chat; `stream_llm` llama al proveedor configurado y va devolviendo el
-  texto por trozos.
+- `estimator/streamlit_app.py`: la app de chat; `stream_llm` llama al proveedor configurado, va devolviendo el
+  texto por trozos y rellena las métricas que enseña la barra lateral.
+
+## Extra, fuera del enunciado: trazas en un tracker propio
+
+Además de lo que pide el ejercicio, cada llamada se puede enviar a un tracker de agentes que me estoy construyendo
+aparte (runs y spans con tokens, modelo y latencia, en la línea de Langfuse). El import es opcional: sin el paquete
+`agent_tracker` instalado, la app funciona igual y no traza nada. Va en un commit aparte para que se pueda revisar
+o descartar por separado.
 
 ## Cómo ejecutarlo
 
