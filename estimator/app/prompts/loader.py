@@ -12,6 +12,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from app.schemas.estimation import EstimationRequest
+from app.sessions.models import ProjectMetadata
 
 _BASE_DIR = Path(__file__).resolve().parent
 
@@ -43,4 +44,41 @@ def render_estimation_prompt(
     }
     system = _env.get_template(f"estimation/{version}/system.j2").render(**context)
     user = _env.get_template(f"estimation/{version}/user.j2").render(**context)
+    return system, user
+
+
+def render_session_estimation_prompt(
+    request: EstimationRequest,
+    *,
+    metadata: ProjectMetadata,
+    attachments: str = "",
+    version: str = "v2",
+) -> tuple[str, str]:
+    context = {
+        "description": request.description,
+        "project_type": request.project_type.value,
+        "detail_level": request.detail_level.value,
+        "output_format": request.output_format.value,
+        "metadata": metadata,
+        "attachments": attachments,
+    }
+    system = _env.get_template(f"estimation/{version}/system.j2").render(**context)
+    user = _env.get_template(f"estimation/{version}/user.j2").render(**context)
+    return system, user
+
+
+def render_metadata_extraction_prompt(
+    *,
+    metadata: ProjectMetadata,
+    user_message: str,
+    assistant_message: str,
+    version: str = "v1",
+) -> tuple[str, str]:
+    context = {
+        "metadata": metadata,
+        "user_message": user_message,
+        "assistant_message": assistant_message,
+    }
+    system = _env.get_template(f"metadata_extraction/{version}/system.j2").render(**context)
+    user = _env.get_template(f"metadata_extraction/{version}/user.j2").render(**context)
     return system, user
