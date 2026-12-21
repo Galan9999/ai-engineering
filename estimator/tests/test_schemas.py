@@ -131,3 +131,21 @@ def test_phase_bounds_are_enforced() -> None:
 def test_phase_directly_validates() -> None:
     with pytest.raises(ValidationError):
         Phase(name="", duration_weeks=1, cost_eur=0, summary="enough text")
+
+
+def test_draft_computes_totals_from_phases():
+    from app.schemas.estimation import EstimationDraft
+
+    draft = EstimationDraft(
+        summary="Two phases for a small internal tool.",
+        confidence_pct=60,
+        phases=[
+            {"name": "Build", "duration_weeks": 3, "cost_eur": 9_000, "summary": "Core features."},
+            {"name": "QA", "duration_weeks": 1, "cost_eur": 1_500, "summary": "Test and fix pass."},
+        ],
+    )
+
+    result = draft.to_result()
+
+    assert result.total_cost_eur == 10_500
+    assert result.total_duration_weeks == 4

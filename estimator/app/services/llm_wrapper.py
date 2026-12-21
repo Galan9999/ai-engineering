@@ -200,12 +200,28 @@ class LLMWrapper:
         Streaming bypasses are not relevant here — the entire model is built
         atomically by Instructor before this function returns.
         """
-        target_model = model_override or self.primary_model
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
         ]
+        return self.complete_structured_chat(
+            messages=messages,
+            response_model=response_model,
+            model_override=model_override,
+            max_tokens=max_tokens,
+            max_retries=max_retries,
+        )
 
+    def complete_structured_chat(
+        self,
+        *,
+        messages: list[dict[str, str]],
+        response_model: type[T],
+        model_override: str | None = None,
+        max_tokens: int = 4000,
+        max_retries: int = 6,
+    ) -> tuple[T, dict[str, Any]]:
+        target_model = model_override or self.primary_model
         api_key = (
             self.anthropic_api_key
             if _provider_from_model(target_model) == "anthropic"
@@ -216,6 +232,7 @@ class LLMWrapper:
             "llm_structured_call_started",
             model=target_model,
             response_model=response_model.__name__,
+            messages=len(messages),
         )
         t0 = time.perf_counter()
         try:

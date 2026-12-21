@@ -114,3 +114,30 @@ class EstimationResponse(BaseModel):
     result: EstimationResult
     prompt_version: str
     cached: bool = False
+
+
+class EstimationDraft(BaseModel):
+    summary: str = Field(min_length=10, max_length=1200)
+    confidence_pct: int = Field(ge=0, le=100)
+    phases: list[Phase] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def low_confidence_requires_out_of_scope_prefix(self) -> "EstimationDraft":
+        if self.confidence_pct < LOW_CONFIDENCE_THRESHOLD and not self.summary.startswith(
+            OUT_OF_SCOPE_PREFIX
+        ):
+            raise ValueError(
+                f"confidence_pct < {LOW_CONFIDENCE_THRESHOLD} requires summary to "
+                f"start with {OUT_OF_SCOPE_PREFIX!r}; refuse the estimation if the "
+                f"description is too vague to size"
+            )
+        return self
+
+    def to_result(self) -> EstimationResult:
+        return EstimationResult(
+            summary=self.summary,
+            confidence_pct=self.confidence_pct,
+            phases=self.phases,
+            total_duration_weeks=sum(p.duration_weeks for p in self.phases),
+            total_cost_eur=sum(p.cost_eur for p in self.phases),
+        )

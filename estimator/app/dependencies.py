@@ -13,6 +13,9 @@ from app.config import get_settings
 from app.services.cache import EstimationCache
 from app.services.estimation import EstimationService
 from app.services.llm_wrapper import LLMWrapper
+from app.services.session_estimation import SessionEstimationService
+from app.sessions import SessionStore
+from app.sessions.metadata_extractor import MetadataExtractor
 
 log = structlog.get_logger()
 
@@ -90,5 +93,22 @@ def get_estimation_service() -> EstimationService:
         llm_wrapper=get_llm_wrapper(),
         exact_cache=get_cache(),
         semantic_cache=get_semantic_cache(),
+        openai_client=get_openai_client(),
+    )
+
+
+@lru_cache
+def get_session_store() -> SessionStore:
+    return SessionStore(max_turns=get_settings().SESSION_MAX_TURNS)
+
+
+@lru_cache
+def get_session_estimation_service() -> SessionEstimationService:
+    settings = get_settings()
+    return SessionEstimationService(
+        llm_wrapper=get_llm_wrapper(),
+        metadata_extractor=MetadataExtractor(
+            llm_wrapper=get_llm_wrapper(), model=settings.METADATA_EXTRACTION_MODEL
+        ),
         openai_client=get_openai_client(),
     )

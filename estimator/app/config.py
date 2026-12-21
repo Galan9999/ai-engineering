@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Used to gather metrics before flipping the cache on in production.
     SEMANTIC_CACHE_LOG_ONLY: bool = False
 
+    SESSION_MAX_TURNS: int = 6
+    METADATA_EXTRACTION_MODEL: str | None = None
+
     ESTIMATOR_API_BASE_URL: str = "http://localhost:8000"
 
     @model_validator(mode="after")
